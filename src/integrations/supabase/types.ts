@@ -9,8 +9,68 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      archive_cohort_link_events: {
+        Row: {
+          action: string
+          actor_id: string
+          assurance: string
+          basis: string
+          cohort_code: string
+          created_at: string
+          id: string
+          link_id: string
+          owner_user_id: string
+          reason: string
+          record_id: string
+          seq: number
+          source_value: string | null
+          workflow: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          assurance: string
+          basis: string
+          cohort_code: string
+          created_at?: string
+          id?: string
+          link_id: string
+          owner_user_id: string
+          reason: string
+          record_id: string
+          seq?: never
+          source_value?: string | null
+          workflow: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          assurance?: string
+          basis?: string
+          cohort_code?: string
+          created_at?: string
+          id?: string
+          link_id?: string
+          owner_user_id?: string
+          reason?: string
+          record_id?: string
+          seq?: never
+          source_value?: string | null
+          workflow?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "archive_cohort_link_events_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "archive_cohort_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       archive_cohort_links: {
         Row: {
+          assurance: string
           basis: string
           cohort_code: string
           id: string
@@ -18,11 +78,16 @@ export type Database = {
           owner_user_id: string
           record_id: string
           source_value: string | null
+          status: string
+          status_changed_at: string | null
+          status_changed_by: string | null
+          status_reason: string | null
           verified_at: string
           verified_by: string
           workflow: string
         }
         Insert: {
+          assurance?: string
           basis: string
           cohort_code: string
           id?: string
@@ -30,11 +95,16 @@ export type Database = {
           owner_user_id: string
           record_id: string
           source_value?: string | null
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          status_reason?: string | null
           verified_at?: string
           verified_by: string
           workflow: string
         }
         Update: {
+          assurance?: string
           basis?: string
           cohort_code?: string
           id?: string
@@ -42,6 +112,10 @@ export type Database = {
           owner_user_id?: string
           record_id?: string
           source_value?: string | null
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          status_reason?: string | null
           verified_at?: string
           verified_by?: string
           workflow?: string
@@ -58,6 +132,7 @@ export type Database = {
       }
       archive_cohorts: {
         Row: {
+          assurance: string
           code: string
           created_at: string
           created_by: string
@@ -65,6 +140,7 @@ export type Database = {
           title: string
         }
         Insert: {
+          assurance?: string
           code: string
           created_at?: string
           created_by: string
@@ -72,6 +148,7 @@ export type Database = {
           title: string
         }
         Update: {
+          assurance?: string
           code?: string
           created_at?: string
           created_by?: string
@@ -83,36 +160,48 @@ export type Database = {
       archive_export_log: {
         Row: {
           actor_id: string
+          archive_bytes: number | null
           archive_sha256: string
+          assurance: string
           cohort_code: string | null
           created_at: string
+          excluded_count: number | null
           file_count: number
           id: string
           manifest_sha256: string
           record_refs: Json
           scope: string
+          withheld_count: number | null
         }
         Insert: {
           actor_id: string
+          archive_bytes?: number | null
           archive_sha256: string
+          assurance?: string
           cohort_code?: string | null
           created_at?: string
+          excluded_count?: number | null
           file_count: number
           id?: string
           manifest_sha256: string
           record_refs?: Json
           scope: string
+          withheld_count?: number | null
         }
         Update: {
           actor_id?: string
+          archive_bytes?: number | null
           archive_sha256?: string
+          assurance?: string
           cohort_code?: string | null
           created_at?: string
+          excluded_count?: number | null
           file_count?: number
           id?: string
           manifest_sha256?: string
           record_refs?: Json
           scope?: string
+          withheld_count?: number | null
         }
         Relationships: []
       }
@@ -1106,6 +1195,46 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      archive_assert_admin: { Args: { _actor: string }; Returns: undefined }
+      archive_create_cohort: {
+        Args: { _actor: string; _code: string; _notes: string; _title: string }
+        Returns: undefined
+      }
+      archive_log_export: {
+        Args: {
+          _actor: string
+          _archive_bytes: number
+          _archive_sha256: string
+          _cohort_code: string
+          _excluded_count: number
+          _export_id: string
+          _file_count: number
+          _manifest_sha256: string
+          _record_refs: Json
+          _scope: string
+          _withheld_count: number
+        }
+        Returns: undefined
+      }
+      archive_verify_links: {
+        Args: {
+          _actor: string
+          _basis: string
+          _cohort_code: string
+          _note: string
+          _records: Json
+        }
+        Returns: number
+      }
+      archive_withdraw_link: {
+        Args: {
+          _actor: string
+          _reason: string
+          _record: string
+          _workflow: string
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

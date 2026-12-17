@@ -1,6 +1,6 @@
 /** SERVER-ONLY: turns loaded rows into archive files. Pure — every field written here is on an explicit allowlist. */
 import { ArchiveFileSet, assertUuid, json, sha256 } from "./bundle.server";
-import type { CohortLinkInfo, CompletenessItem, RecordState } from "./types";
+import { ARCHIVE_LIMITS, LINK_ISSUE_LABEL, type CohortLinkInfo, type CompletenessItem, type LinkIssue, type RecordState } from "./types";
 import { computeQA, type ExecOption, type SourceSnapshot, type W12Content } from "@/lib/week12/model";
 import { buildWeek12Files } from "@/lib/week12/export.server";
 import { buildFiles as buildWeek11Files } from "@/lib/week11/export.server";
@@ -103,7 +103,7 @@ export function addW12Record(set: ArchiveFileSet, b: W12Bundle) {
 
   const video = content?.video;
   const external = exec === "video"
-    ? { type: "externally_hosted_video", downloaded: false, notice: "EXTERNALLY HOSTED — NOT DOWNLOADED. Only this reference is archived; the video file is not in this archive and its availability is not guaranteed.", url: str(video?.url) || null, platform: str(video?.platform) || null, statedDuration: str(video?.duration) || null, studentConfirmedLinkAccess: video?.accessChecked === true }
+    ? set.sanitizeMeta({ type: "externally_hosted_video", downloaded: false, notice: "EXTERNALLY HOSTED — NOT DOWNLOADED. Only this reference is archived; the video file is not in this archive and its availability is not guaranteed.", url: str(video?.url) || null, platform: str(video?.platform) || null, statedDuration: str(video?.duration) || null, studentConfirmedLinkAccess: video?.accessChecked === true }, `${base.join("/")}/external-references.json`, ref)
     : null;
   if (external) set.add([...base, "external-references.json"], json(external), "archive_metadata", ref);
 
@@ -126,8 +126,8 @@ export function addW12Record(set: ArchiveFileSet, b: W12Bundle) {
     set.add([...wbase, "source", "reviews.json"], json(b.w11Reviews.map((r) => pick(r, REVIEW_FIELDS))), "source_record", ref);
     set.add([...wbase, "source", "action-log.json"], json({ note: "Action log with allowlisted columns only. Result payloads and idempotency keys are omitted.", actions: b.w11Actions.map((x) => pick(x, W11_ACTION_FIELDS)) }), "source_record", ref);
     set.add([...wbase, "source", "reset-log.json"], json(b.w11Resets.map((x) => pick(x, W11_RESET_FIELDS))), "source_record", ref);
-    set.flagOmitted(`${wbase.join("/")}/source/action-log.json`, "Week 11 action result payloads and idempotency keys omitted (unreviewed payload columns).");
-    set.flagOmitted(`${wbase.join("/")}/source/attempt.json`, "Raw simulator state omitted; student-facing activity is in derived/week-11/labs/evidence/simulator-activity.json.");
+    set.flagOmitted(`${wbase.join("/")}/source/action-log.json`, "Week 11 action result payloads and idempotency keys omitted (unreviewed payload columns).", ref);
+    set.flagOmitted(`${wbase.join("/")}/source/attempt.json`, "Raw simulator state omitted; student-facing activity is in derived/week-11/labs/evidence/simulator-activity.json.", ref);
     let derivedW11 = false;
     try {
       const state = b.w11["state"] as never, learner = (b.w11["learner"] ?? {}) as never, evidence = b.w11Evidence as never;
@@ -141,7 +141,7 @@ export function addW12Record(set: ArchiveFileSet, b: W12Bundle) {
   }
 
   const record = {
-    workflow: "w12", recordId: id, student: b.student, cohortLink: b.link,
+    workflow: "w12", recordId: id, student: b.student, cohortLink: cohortLinkMeta(b.link),
     versionState: { state: version.state, detail: version.detail, finalQaComplete: facts.qaReady, formalSubmission: { recorded: false, note: "Week 12 has no in-platform submission record. Downloading a portfolio is not a submission; submission happens in the course system." } },
     sources: {
       week12: { attemptId: id, status: a["status"], textRevision: a["text_revision"], execOption: exec || null, createdAt: a["created_at"], updatedAt: a["updated_at"], reviews: b.reviews.map((r) => ({ reviewId: r["id"], evaluatedTextRevision: r["text_revision"], createdAt: r["created_at"] })), derivedFilesGenerated: derivedW12 },
@@ -151,8 +151,15 @@ export function addW12Record(set: ArchiveFileSet, b: W12Bundle) {
     externalReferences: external ? [external] : [],
     completeness, missing,
   };
-  set.add([...base, "record.json"], json(record), "archive_metadata", ref);
-  return record;
+  const safe = set.sanitizeMeta(record, `${base.join("/")}/record.json`, ref);
+  set.add([...base, "record.json"], json({ ...safe, withheldFromThisArchive: "See MANIFEST.json (records[].withheldFromThisArchive and sensitivityReview) — the manifest is authoritative for this export." }), "archive_metadata", ref);
+  return safe as Record<string, unknown>;
+}
+
+/** A cohort link is written into the archive with its assurance and any integrity issue stated. */
+function cohortLinkMeta(link: CohortLinkInfo | null) {
+  if (!link) return null;
+  return { ...link, usableForCohortExport: !link.issue, issueMeaning: link.issue ? LINK_ISSUE_LABEL[link.issue] : null };
 }
 
 /* ================================== PKI ================================== */
@@ -161,6 +168,8 @@ export interface PkiBundle {
   project: Row; assignment: Row | null; submission: Row | null; revisions: Row[]; revisionsTruncated: boolean;
   checkpoints: Row[]; evidence: Row[]; feedback: Row[]; defense: Row | null; audit: Row[]; events: Row[];
   student: StudentIdentity; link: CohortLinkInfo | null;
+  /** Set when the project's assignment is missing or belongs to a different account. */
+  assignmentIssue: LinkIssue | null;
 }
 
 export interface PkiFacts {
@@ -225,7 +234,7 @@ export function addPkiRecord(set: ArchiveFileSet, b: PkiBundle) {
 
   set.add([...base, "source", "project.json"], json(pick(b.project, PROJECT_FIELDS)), "source_record", ref);
   if (b.assignment) set.add([...base, "source", "assignment.json"], json(pick(b.assignment, ASSIGNMENT_FIELDS)), "source_record", ref);
-  else missing.push("Assignment record — not found");
+  else missing.push("Assignment record — not found, or it belongs to a different account and was left out (with its assignment-level audit and scenario events)");
   set.add([...base, "source", "project-working-state.json"], json({ label: "CURRENT WORKING STATE — not a submission. May have changed after any submission or review.", revision: b.project["revision"], updated_at: b.project["updated_at"], state: b.project["state"] ?? {} }), "source_record", ref);
   if (b.submission) set.add([...base, "source", "submission-snapshot.json"], json({ label: "ORIGINAL SUBMISSION SNAPSHOT as stored at submission. A later resubmission replaces this row; only the latest submission is kept by the platform.", ...pick(b.submission, SUBMISSION_FIELDS) }), "source_record", ref);
   const seenRev = new Set<number>();
@@ -235,14 +244,14 @@ export function addPkiRecord(set: ArchiveFileSet, b: PkiBundle) {
     seenRev.add(n);
     set.add([...base, "source", "revisions", `revision-${String(n).padStart(6, "0")}.json`], json(pick(r, REVISION_FIELDS)), "source_record", ref);
   }
-  if (b.revisionsTruncated) missing.push("Revision history — only the most recent revisions are included (size limit reached)");
+  if (b.revisionsTruncated) missing.push(`Revision history — only the ${ARCHIVE_LIMITS.maxPkiRevisionsPerProject} most recent saved revisions are included (limit reached); earlier revisions are NOT in this archive`);
   set.add([...base, "source", "checkpoints.json"], json(b.checkpoints.map((c) => pick(c, CHECKPOINT_FIELDS))), "source_record", ref);
   set.add([...base, "source", "evidence-items.json"], json(b.evidence.map((e) => {
     const payload = e["payload"];
     const has = !!payload && typeof payload === "object" && Object.keys(payload as object).length > 0;
     return { ...pick(e, EVIDENCE_FIELDS), payload: has ? { omitted: true, reason: "Unreviewed payload column omitted pending controlled review.", sha256OfStoredJson: sha256(JSON.stringify(payload)) } : null };
   })), "source_record", ref);
-  if (b.evidence.some((e) => e["payload"] && typeof e["payload"] === "object" && Object.keys(e["payload"] as object).length > 0)) set.flagOmitted(`${base.join("/")}/source/evidence-items.json`, "Evidence payload column omitted for one or more items (unreviewed payload).");
+  if (b.evidence.some((e) => e["payload"] && typeof e["payload"] === "object" && Object.keys(e["payload"] as object).length > 0)) set.flagOmitted(`${base.join("/")}/source/evidence-items.json`, "Evidence payload column omitted for one or more items (unreviewed payload).", ref);
   set.add([...base, "source", "stage-feedback.json"], json(b.feedback.map((f) => pick(f, FEEDBACK_FIELDS))), "source_record", ref);
   if (b.defense) set.add([...base, "source", "defense-record.json"], json(pick(b.defense, DEFENSE_FIELDS)), "source_record", ref);
   set.add([...base, "source", "audit-events.json"], json({ note: "Audit events scoped to this project or its assignment. Detail values are limited to an allowlist of short fields.", events: b.audit.map((x) => ({ ...pick(x, ["id", "actor_id", "assignment_id", "project_id", "action", "created_at"]), detail: auditDetail(x["detail"]) })) }), "source_record", ref);
@@ -265,7 +274,7 @@ export function addPkiRecord(set: ArchiveFileSet, b: PkiBundle) {
 
   const snap = (b.submission?.["snapshot"] ?? null) as Row | null;
   const record = {
-    workflow: "pki", recordId: id, student: b.student, cohortLink: b.link,
+    workflow: "pki", recordId: id, student: b.student, cohortLink: cohortLinkMeta(b.link), ownershipIssue: b.assignmentIssue ? LINK_ISSUE_LABEL[b.assignmentIssue] : null,
     versionState: { state: version.state, detail: version.detail, formalSubmission: b.submission ? { recorded: true, submissionId: b.submission["id"], submittedAt: b.submission["submitted_at"], submittedRevision: num(snap?.["revision"]), reviewState: b.submission["review_state"] } : { recorded: false, note: "No submission row exists. The project state in this archive is working state and must not be treated as a final submission." } },
     sources: {
       project: { projectId: id, assignmentId: b.project["assignment_id"], scenarioCode: b.project["scenario_code"], scenarioVersion: b.project["scenario_version"], revision: b.project["revision"], createdAt: b.project["created_at"], updatedAt: b.project["updated_at"] },
@@ -277,6 +286,7 @@ export function addPkiRecord(set: ArchiveFileSet, b: PkiBundle) {
     },
     externalReferences: [], completeness, missing,
   };
-  set.add([...base, "record.json"], json(record), "archive_metadata", ref);
-  return record;
+  const safe = set.sanitizeMeta(record, `${base.join("/")}/record.json`, ref);
+  set.add([...base, "record.json"], json({ ...safe, withheldFromThisArchive: "See MANIFEST.json (records[].withheldFromThisArchive and sensitivityReview) — the manifest is authoritative for this export." }), "archive_metadata", ref);
+  return safe as Record<string, unknown>;
 }

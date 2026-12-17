@@ -15,6 +15,20 @@
       "when": 1797539856829,
       "tag": "0001_capstone_evidence_archive_tighten_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797541013987,
+      "tag": "0002_archive_hardening_trusted_writes",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797541583716,
+      "tag": "0003_archive_link_events_read_only",
+      "breakpoints": true
     }
   ]
 }

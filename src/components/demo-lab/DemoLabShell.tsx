@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { useIsStaff } from "@/hooks/useIsStaff";
+import { useStaffAccess } from "@/hooks/useIsStaff";
 
 interface DemoLabShellProps {
   children: ReactNode;
@@ -18,7 +18,7 @@ const nav = [
 ];
 
 export function DemoLabShell({ children, themeClass, bare }: DemoLabShellProps) {
-  const staff = useIsStaff();
+  const { status: staff, isAdmin } = useStaffAccess();
   return (
     <div className={cn("atmosphere min-h-screen bg-background", themeClass)}>
       {!bare && (
@@ -53,12 +53,24 @@ export function DemoLabShell({ children, themeClass, bare }: DemoLabShellProps) 
               ))}
             </nav>
             {staff === "staff" ? (
-              <Link
-                to="/instructor"
-                className="ml-auto rounded-md border border-border px-3 py-2 text-xs tracking-[0.16em] text-muted-foreground uppercase transition-colors hover:border-primary/60 hover:text-foreground"
-              >
-                Instructor Console
-              </Link>
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {isAdmin ? (
+                  <Link
+                    to="/admin/evidence-archive"
+                    activeProps={{ className: "border-primary/70 text-foreground" }}
+                    inactiveProps={{ className: "border-border text-muted-foreground" }}
+                    className="rounded-md border px-3 py-2 text-xs tracking-[0.16em] uppercase transition-colors hover:border-primary/60 hover:text-foreground"
+                  >
+                    Evidence Archive
+                  </Link>
+                ) : null}
+                <Link
+                  to="/instructor"
+                  className="rounded-md border border-border px-3 py-2 text-xs tracking-[0.16em] text-muted-foreground uppercase transition-colors hover:border-primary/60 hover:text-foreground"
+                >
+                  Instructor Console
+                </Link>
+              </div>
             ) : null}
           </div>
         </header>

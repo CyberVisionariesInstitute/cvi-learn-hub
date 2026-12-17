@@ -6,9 +6,9 @@ import { DemoLabShell } from "@/components/demo-lab/DemoLabShell";
 import { Badge, Btn, DataTable, Panel, inputClass } from "@/components/capstone/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSession } from "@/hooks/useSession";
-import { createArchiveCohort, exportArchiveCohort, exportArchiveRecord, listArchive, removeArchiveLink, verifyArchiveLinks } from "@/lib/archive/archive.functions";
+import { createArchiveCohort, exportArchiveCohort, exportArchiveRecord, listArchive, verifyArchiveLinks, withdrawArchiveLink } from "@/lib/archive/archive.functions";
 import {
-  BASIS_LABEL, COHORT_CODE_RE, EXTERNAL_EVIDENCE_CHECKLIST, INDIVIDUAL_CONFIRM, REMOVE_CONFIRM, STATE_LABEL, VERIFY_CONFIRM, WORKFLOW_LABEL, cohortConfirmPhrase,
+  ARCHIVE_LIMITS, ASSURANCE_LABEL, BASIS_LABEL, COHORT_CODE_RE, EXTERNAL_EVIDENCE_CHECKLIST, INDIVIDUAL_CONFIRM, LINK_ISSUE_LABEL, SCREENING_LIMITS, STATE_LABEL, VERIFY_CONFIRM, WITHDRAW_CONFIRM, WORKFLOW_LABEL, cohortConfirmPhrase,
   type ArchiveExportResult, type ArchiveListRow, type LinkBasis, type RecordState, type Workflow,
 } from "@/lib/archive/types";
 
@@ -42,7 +42,7 @@ const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCode
 
 type Pending =
   | { kind: "record"; row: ArchiveListRow }
-  | { kind: "cohort"; code: string; title: string; count: number }
+  | { kind: "cohort"; code: string; title: string; count: number; flagged: number }
   | { kind: "unlink"; row: ArchiveListRow }
   | null;
 
@@ -53,7 +53,7 @@ function EvidenceArchive() {
   const fetchList = useServerFn(listArchive);
   const doCreateCohort = useServerFn(createArchiveCohort);
   const doVerify = useServerFn(verifyArchiveLinks);
-  const doUnlink = useServerFn(removeArchiveLink);
+  const doUnlink = useServerFn(withdrawArchiveLink);
   const doExportRecord = useServerFn(exportArchiveRecord);
   const doExportCohort = useServerFn(exportArchiveCohort);
 
@@ -71,6 +71,7 @@ function EvidenceArchive() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Pending>(null);
   const [phrase, setPhrase] = useState("");
+  const [reason, setReason] = useState("");
   const [cohortWorkflow, setCohortWorkflow] = useState<"all" | Workflow>("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -111,14 +112,15 @@ function EvidenceArchive() {
     try { done(await fn()); } catch (e) { fail(e); } finally { setBusy(false); }
   }
 
-  const closeDialog = () => { setPending(null); setPhrase(""); setCohortWorkflow("all"); };
-  const requiredPhrase = pending?.kind === "record" ? INDIVIDUAL_CONFIRM : pending?.kind === "cohort" ? cohortConfirmPhrase(pending.code) : pending?.kind === "unlink" ? REMOVE_CONFIRM : "";
+  const closeDialog = () => { setPending(null); setPhrase(""); setReason(""); setCohortWorkflow("all"); };
+  const requiredPhrase = pending?.kind === "record" ? INDIVIDUAL_CONFIRM : pending?.kind === "cohort" ? cohortConfirmPhrase(pending.code) : pending?.kind === "unlink" ? WITHDRAW_CONFIRM : "";
+  const reasonOk = pending?.kind !== "unlink" || reason.trim().length >= 5;
 
   function confirmPending() {
     const p = pending;
-    if (!p || phrase !== requiredPhrase) return;
+    if (!p || phrase !== requiredPhrase || !reasonOk) return;
     if (p.kind === "unlink") {
-      void run(() => doUnlink({ data: { workflow: p.row.workflow, recordId: p.row.recordId, confirm: REMOVE_CONFIRM } }), () => { closeDialog(); setNotice("Cohort link removed. The record is unlinked again."); void refresh(); });
+      void run(() => doUnlink({ data: { workflow: p.row.workflow, recordId: p.row.recordId, reason: reason.trim(), confirm: WITHDRAW_CONFIRM } }), () => { closeDialog(); setNotice("Cohort link withdrawn and kept in the mapping history. The record is unlinked again."); void refresh(); });
       return;
     }
     const call = p.kind === "record"
@@ -165,20 +167,49 @@ function EvidenceArchive() {
         {notice ? <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">{notice}</p> : null}
 
         {result ? (
-          <Panel id="export-result" title="Export complete — record these checksums" description="The ZIP was saved to your downloads. Store it manually in the restricted archive location. Quote the export ID and manifest SHA-256 for Nexus verification.">
+          <Panel id="export-result" title={result.partial ? "Partial export saved — content was held back" : "Export saved — record these checksums"} description="The ZIP was saved to your downloads. Store it manually in the restricted archive location. Quote the export ID and manifest SHA-256 for Nexus verification. The server recorded these checksums in the export log before releasing the file.">
+            {result.partial ? (
+              <p role="alert" className="mb-4 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-foreground">
+                <strong>This archive is partial.</strong> {result.withheldCount} item(s) were withheld for controlled review{result.excluded.length ? ` and ${result.excluded.length} cohort record(s) were excluded` : ""}. Do not file or describe it as a complete record.
+              </p>
+            ) : (
+              <p className="mb-4 text-sm text-muted-foreground">Nothing held in this application was withheld. Evidence held outside it is still not included, and screening is not a guarantee — see the limits below.</p>
+            )}
             <dl className="grid gap-3 text-sm">
               <div><dt className="text-muted-foreground">File</dt><dd className="break-all text-foreground">{result.filename} · {result.recordCount} record(s) · {result.fileCount} files · {(result.bytes / 1024).toFixed(1)} KB</dd></div>
               <div><dt className="text-muted-foreground">Export ID</dt><dd className="break-all font-mono text-foreground">{result.exportId}</dd></div>
               <div><dt className="text-muted-foreground">Archive SHA-256 (the ZIP file)</dt><dd data-testid="archive-sha" className="break-all font-mono text-foreground">{result.archiveSha256}</dd></div>
               <div><dt className="text-muted-foreground">Manifest SHA-256 (MANIFEST.json inside the ZIP)</dt><dd data-testid="manifest-sha" className="break-all font-mono text-foreground">{result.manifestSha256}</dd></div>
             </dl>
-            {result.flags.length ? (
-              <div className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
-                <p className="font-medium">Controlled review needed for {result.flags.length} item(s)</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5">
-                  {result.flags.map((f, i) => <li key={i} className="break-all"><strong>{f.level === "withheld" ? "Withheld" : f.level === "omitted" ? "Omitted" : "Flagged"}:</strong> {f.path} — {f.reasons.join("; ")}</li>)}
+            {result.flags.some((f) => f.level === "withheld") ? (
+              <div data-testid="withheld-list" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
+                <p className="font-medium">Withheld for controlled review — {result.withheldCount} item(s)</p>
+                <p className="mt-1 text-muted-foreground">Only the kind of match and where it was found are shown. The matched text is not shown here, in the archive or in the export log, and it cannot be released from this screen. The stored original is unchanged; an authorized reviewer inspects it in the source system and records the outcome beside the archive.</p>
+                <ul className="mt-2 list-disc space-y-2 pl-5">
+                  {result.flags.filter((f) => f.level === "withheld").map((f, i) => (
+                    <li key={i} className="break-all">
+                      <strong>{f.confidence === "high" ? "Strong match" : "Possible match"}:</strong> {f.path} — {f.reasons.join("; ")}
+                      {f.locations?.length ? <span className="block text-xs text-muted-foreground">Where: {f.locations.slice(0, 4).join(" · ")}{f.locations.length > 4 ? ` · and ${f.locations.length - 4} more` : ""}</span> : null}
+                    </li>
+                  ))}
                 </ul>
               </div>
+            ) : null}
+            {result.excluded.length ? (
+              <div className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
+                <p className="font-medium">Excluded from this cohort export — {result.excluded.length} record(s)</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {result.excluded.map((x) => <li key={x.record} className="break-all">{x.record} — {LINK_ISSUE_LABEL[x.issue]}</li>)}
+                </ul>
+              </div>
+            ) : null}
+            {result.flags.some((f) => f.level === "omitted") ? (
+              <details className="mt-4 text-sm text-muted-foreground">
+                <summary className="cursor-pointer text-foreground">Left out by design ({result.flags.filter((f) => f.level === "omitted").length})</summary>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {result.flags.filter((f) => f.level === "omitted").map((f, i) => <li key={i} className="break-all">{f.path} — {f.reasons.join("; ")}</li>)}
+                </ul>
+              </details>
             ) : null}
             <div className="mt-4 flex flex-wrap gap-2">
               <Btn onClick={() => saveFile(`${result.filename}.sha256.txt`, `${result.archiveSha256}  ${result.filename}\n${result.manifestSha256}  MANIFEST.json\nexport-id  ${result.exportId}\nexported-at  ${result.exportedAt}\n`, "text/plain")}>Download checksums</Btn>
@@ -193,14 +224,15 @@ function EvidenceArchive() {
           <>
             <Panel id="cohorts" title="Cohorts" description="A cohort export contains only records an administrator has verified for that cohort. Records are never assigned to a cohort automatically or by date, name or sign-up time.">
               {cohorts.length ? (
-                <DataTable head={["Cohort", "Title", "Verified records", "Export"]}>
+                <DataTable head={["Cohort", "Title", "Verified records", "Flagged links", "Export"]}>
                   {cohorts.map((c) => (
                     <tr key={c.code} className="border-b border-border/60">
                       <td className="py-2 pr-3 font-mono text-foreground">{c.code}</td>
                       <td className="py-2 pr-3 text-foreground">{c.title}</td>
                       <td className="py-2 pr-3 text-foreground">{c.verifiedRecords}</td>
+                      <td className="py-2 pr-3">{c.inconsistentLinks ? <Badge tone="warn">{c.inconsistentLinks} excluded</Badge> : <span className="text-muted-foreground">None</span>}</td>
                       <td className="py-2 pr-3">
-                        <Btn disabled={c.verifiedRecords === 0 || busy} {...(c.verifiedRecords === 0 ? { title: "Verify at least one record for this cohort first" } : {})} onClick={() => { setError(""); setPending({ kind: "cohort", code: c.code, title: c.title, count: c.verifiedRecords }); }}>
+                        <Btn disabled={c.verifiedRecords === 0 || busy} {...(c.verifiedRecords === 0 ? { title: "Verify at least one record for this cohort first" } : {})} onClick={() => { setError(""); setPending({ kind: "cohort", code: c.code, title: c.title, count: c.verifiedRecords, flagged: c.inconsistentLinks }); }}>
                           Export verified cohort ZIP
                         </Btn>
                       </td>
@@ -276,14 +308,16 @@ function EvidenceArchive() {
                           <td className="py-3 pr-3">
                             {r.cohort ? (
                               <>
-                                <Badge tone="good">Verified · {r.cohort.code}</Badge>
+                                {r.cohort.issue ? <Badge tone="warn">Flagged · {r.cohort.code}</Badge> : <Badge tone="good">Verified · {r.cohort.code}</Badge>}
+                                {r.cohort.issue ? <div className="mt-1 max-w-xs text-xs text-foreground">{LINK_ISSUE_LABEL[r.cohort.issue]}. Left out of cohort exports until reconciled: withdraw this link, then review the record again.</div> : null}
                                 <div className="mt-1 text-xs text-muted-foreground">{BASIS_LABEL[r.cohort.basis]} · {when(r.cohort.verifiedAt)}</div>
-                                <button type="button" className="mt-1 text-xs text-primary underline" onClick={() => { setError(""); setPending({ kind: "unlink", row: r }); }}>Remove link</button>
+                                {r.cohort.assurance === "legacy_client_write" ? <div className="mt-1 text-xs text-muted-foreground">{ASSURANCE_LABEL.legacy_client_write}</div> : null}
+                                <button type="button" className="mt-1 text-xs text-primary underline" aria-label={`Withdraw cohort link for ${r.studentName || r.email || r.recordId} (${r.workflow})`} onClick={() => { setError(""); setPending({ kind: "unlink", row: r }); }}>Withdraw link</button>
                               </>
                             ) : (
                               <>
                                 <Badge tone="warn">Unlinked</Badge>
-                                <div className="mt-1 text-xs text-muted-foreground">{r.sourceCohortLabel ? `Week 11 record carries cohort label "${r.sourceCohortLabel}" — needs administrator verification` : "No cohort identifier on this record"}</div>
+                                <div className="mt-1 text-xs text-muted-foreground">{r.linkWithdrawn ? `Link to ${r.linkWithdrawn.code} withdrawn ${when(r.linkWithdrawn.at)} — kept in the mapping history` : r.sourceCohortLabel ? `Week 11 record carries cohort label "${r.sourceCohortLabel}" — needs administrator verification` : "No cohort identifier on this record"}</div>
                               </>
                             )}
                           </td>
@@ -306,7 +340,7 @@ function EvidenceArchive() {
               </div>
             </Panel>
 
-            <Panel id="mapping" title="Verify cohort mapping" description="Link the selected unlinked records to one cohort after you have reviewed each one. Use an existing authoritative identifier or an approved roster — not dates, names or guesses.">
+            <Panel id="mapping" title="Verify cohort mapping" description="Link the selected unlinked records to one cohort after you have reviewed each one. Use an existing authoritative identifier or an approved roster — not dates, names or guesses. The server reads each record's owner from the stored record and refuses a record it cannot attribute to one student.">
               <div className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
                   <p className="text-sm text-foreground">{selectedUnlinked.length} unlinked record(s) selected{selectedRows.length !== selectedUnlinked.length ? ` (${selectedRows.length - selectedUnlinked.length} already-linked selection(s) will be ignored)` : ""}.</p>
@@ -341,21 +375,62 @@ function EvidenceArchive() {
               </div>
             </Panel>
 
+            {list.data.danglingLinks.length ? (
+              <Panel id="dangling" title="Cohort links that point at no stored record" description="These links are kept as history but can never be exported. Nothing is invented to stand in for a missing record.">
+                <ul className="space-y-1 text-sm text-foreground">
+                  {list.data.danglingLinks.map((d) => <li key={`${d.workflow}:${d.recordId}`} className="break-all"><Badge tone="warn">Excluded</Badge> {d.workflow}:{d.recordId} · cohort {d.cohortCode} · verified {when(d.verifiedAt)} — {LINK_ISSUE_LABEL[d.issue]}</li>)}
+                </ul>
+              </Panel>
+            ) : null}
+
+            <Panel id="history" title="Mapping history" description="Every verification and withdrawal, newest first. Entries are never edited or deleted. This records where a record is filed for archiving only — it does not change a student's enrolment, cohort membership, submissions or grades.">
+              {list.data.linkEvents.length ? (
+                <DataTable head={["When", "Action", "Student and record", "Cohort", "Reason or review note", "Assurance"]}>
+                  {list.data.linkEvents.map((e) => (
+                    <tr key={e.id} className="border-b border-border/60 align-top">
+                      <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">{when(e.createdAt)}</td>
+                      <td className="py-2 pr-3 text-foreground">{e.action === "verified" ? "Verified" : e.action === "withdrawn" ? "Withdrawn" : "Carried over"}</td>
+                      <td className="py-2 pr-3"><div className="text-foreground">{e.studentName || "(no name on profile)"}</div><div className="font-mono text-[11px] break-all text-muted-foreground">{e.workflow}:{e.recordId}</div></td>
+                      <td className="py-2 pr-3 font-mono text-foreground">{e.cohortCode}</td>
+                      <td className="py-2 pr-3 max-w-sm text-muted-foreground">{e.reason}<div className="font-mono text-[11px] break-all">by {e.actorId}</div></td>
+                      <td className="py-2 pr-3 text-xs text-muted-foreground">{ASSURANCE_LABEL[e.assurance]}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              ) : <p className="text-sm text-muted-foreground">No mapping changes yet.</p>}
+            </Panel>
+
+            <Panel id="limits" title="What an archive does not contain" description="An export is never a complete record of a student's capstone evidence. Read this before filing one.">
+              <ul className="list-disc space-y-1 pl-5 text-sm text-foreground">
+                <li>Evidence held outside this application is not included — see the list below.</li>
+                <li>One export holds at most {ARCHIVE_LIMITS.maxRecordsPerExport} records and {Math.round(ARCHIVE_LIMITS.maxArchiveBytes / 1048576)} MB. A larger export is refused, not cut short.</li>
+                <li>A PKI project includes its {ARCHIVE_LIMITS.maxPkiRevisionsPerProject} most recent saved revisions. Earlier ones are named as missing in that record.</li>
+                <li>Any file that might contain a password, key, token or other credential is withheld whole, with a notice in its place. It cannot be released from this screen.</li>
+                <li>Missing sources are listed for each record. Nothing is filled in.</li>
+              </ul>
+              <h3 className="mt-4 text-sm font-medium text-foreground">Limits of secret screening</h3>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                {SCREENING_LIMITS.map((l) => <li key={l}>{l}</li>)}
+              </ul>
+            </Panel>
+
             <Panel id="external" title="Evidence held outside this application" description="None of these is in any archive. There is no authorized integration to fetch them, so they are listed for manual collection and never invented.">
               <ul className="space-y-2 text-sm">
                 {EXTERNAL_EVIDENCE_CHECKLIST.map((x) => <li key={x.key} className="text-foreground"><Badge tone="warn">{x.status}</Badge> <strong>{x.label}.</strong> <span className="text-muted-foreground">{x.reason}</span></li>)}
               </ul>
             </Panel>
 
-            <Panel id="log" title="Recent exports" description="Every export is recorded with who ran it and its checksums.">
+            <Panel id="log" title="Recent exports" description="Every export is recorded by the server with who ran it and the checksums it computed. Entries cannot be edited or deleted. Entries made before server-only recording are kept and marked legacy.">
               {list.data.exportLog.length ? (
-                <DataTable head={["When", "Scope", "Records", "Files", "Archive SHA-256", "Manifest SHA-256"]}>
+                <DataTable head={["When", "Scope", "Records", "Files", "Withheld", "Assurance", "Archive SHA-256", "Manifest SHA-256"]}>
                   {list.data.exportLog.map((l) => (
                     <tr key={l.id} className="border-b border-border/60">
                       <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">{when(l.createdAt)}</td>
                       <td className="py-2 pr-3 text-foreground">{l.scope === "cohort" ? `Cohort ${l.cohortCode}` : "Individual"}</td>
                       <td className="py-2 pr-3 text-foreground">{l.recordCount}</td>
                       <td className="py-2 pr-3 text-foreground">{l.fileCount}</td>
+                      <td className="py-2 pr-3 text-foreground">{l.withheldCount === null ? "not recorded" : l.withheldCount}{l.excludedCount ? ` · ${l.excludedCount} excluded` : ""}</td>
+                      <td className="py-2 pr-3 text-xs text-muted-foreground">{ASSURANCE_LABEL[l.assurance]}</td>
                       <td className="py-2 pr-3 font-mono text-[11px] break-all text-muted-foreground">{l.archiveSha256}</td>
                       <td className="py-2 pr-3 font-mono text-[11px] break-all text-muted-foreground">{l.manifestSha256}</td>
                     </tr>
@@ -369,17 +444,18 @@ function EvidenceArchive() {
         <Dialog open={pending !== null} onOpenChange={(o) => { if (!o && !busy) closeDialog(); }}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{pending?.kind === "unlink" ? "Remove cohort link" : pending?.kind === "cohort" ? `Export verified cohort ${pending.code}` : "Export one record"}</DialogTitle>
+              <DialogTitle>{pending?.kind === "unlink" ? "Withdraw cohort link" : pending?.kind === "cohort" ? `Export verified cohort ${pending.code}` : "Export one record"}</DialogTitle>
               <DialogDescription>
                 {pending?.kind === "record" ? `Restricted archive for ${pending.row.studentName || pending.row.email || "this student"} — ${WORKFLOW_LABEL[pending.row.workflow]}. State: ${STATE_LABEL[pending.row.state]}.` : null}
-                {pending?.kind === "cohort" ? `${pending.count} verified record(s) in ${pending.title}. Unlinked records and records verified for other cohorts are never included.` : null}
-                {pending?.kind === "unlink" ? `This removes the verified link to cohort ${pending.row.cohort?.code}. The record itself is not changed and will be left out of cohort exports until linked again.` : null}
+                {pending?.kind === "cohort" ? `${pending.count} verified record(s) in ${pending.title}. Unlinked records and records verified for other cohorts are never included.${pending.flagged ? ` ${pending.flagged} flagged link(s) will be excluded and named in the manifest, so this export will be partial.` : ""}` : null}
+                {pending?.kind === "unlink" ? `This withdraws the link to cohort ${pending.row.cohort?.code}. The link and its history are kept, not deleted. The student's record, enrolment and grades are not changed; the record is left out of cohort exports until it is verified again.` : null}
               </DialogDescription>
             </DialogHeader>
             {pending && pending.kind !== "unlink" ? (
               <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                 <li>This is an institutional restricted archive, not a public student portfolio.</li>
                 <li>It includes a manifest with a SHA-256 for every file; missing items are listed, not filled in.</li>
+                <li>Files that might contain a credential are withheld whole. If any are, the export is marked partial.</li>
                 <li>The export is recorded with your account and the time. Nothing is uploaded; store the ZIP manually.</li>
               </ul>
             ) : null}
@@ -392,13 +468,18 @@ function EvidenceArchive() {
                 </select>
               </label>
             ) : null}
+            {pending?.kind === "unlink" ? (
+              <label className="block text-sm text-muted-foreground">Reason for withdrawing (kept in the mapping history)
+                <textarea className={`${inputClass} mt-1`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Linked to the wrong cohort; registrar roster shows …" />
+              </label>
+            ) : null}
             <label className="block text-sm text-muted-foreground">Type <span className="font-mono text-foreground">{requiredPhrase}</span> to confirm
               <input className={`${inputClass} mt-1`} value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" aria-label="Confirmation phrase" />
             </label>
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             <DialogFooter>
               <Btn variant="quiet" disabled={busy} onClick={closeDialog}>Cancel</Btn>
-              <Btn variant="primary" disabled={busy || phrase !== requiredPhrase} onClick={confirmPending}>{busy ? "Working…" : pending?.kind === "unlink" ? "Remove link" : "Export restricted ZIP"}</Btn>
+              <Btn variant="primary" disabled={busy || phrase !== requiredPhrase || !reasonOk} onClick={confirmPending}>{busy ? "Working…" : pending?.kind === "unlink" ? "Withdraw link" : "Export restricted ZIP"}</Btn>
             </DialogFooter>
           </DialogContent>
         </Dialog>

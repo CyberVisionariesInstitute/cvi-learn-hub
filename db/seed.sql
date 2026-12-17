@@ -1,4 +1,8 @@
 -- Example data for drafts. Every person, record and value below is invented.
+-- Safety guard: this file is for a draft's own empty database only. It is not part of any database change that
+-- reaches the app. If it is ever run where a non-example account exists, the next statement fails (division by
+-- zero, labelled SEED_REFUSED_REAL_ACCOUNTS_PRESENT) and, applied as one transaction, nothing below is written.
+SELECT 1 / (CASE WHEN EXISTS (SELECT 1 FROM auth.users WHERE email IS NULL OR email NOT LIKE '%@example.com') THEN 0 ELSE 1 END) AS "SEED_REFUSED_REAL_ACCOUNTS_PRESENT";
 
 INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data, confirmation_token, recovery_token, email_change, email_change_token_new) VALUES ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000001', 'authenticated', 'authenticated', 'demo-admin@example.com', extensions.crypt('demo-archive-1', extensions.gen_salt('bf')), '2026-01-01T09:00:00Z', '2026-01-01T09:00:00Z', '2026-01-01T09:00:00Z', '{"provider":"email","providers":["email"]}'::jsonb, '{"display_name":"Demo Administrator"}'::jsonb, '', '', '', '');
 INSERT INTO auth.identities (id, user_id, provider, provider_id, identity_data, created_at, updated_at) VALUES (gen_random_uuid(), '00000000-0000-4000-a000-000000000001', 'email', '00000000-0000-4000-a000-000000000001', '{"sub":"00000000-0000-4000-a000-000000000001","email":"demo-admin@example.com"}'::jsonb, '2026-01-01T09:00:00Z', '2026-01-01T09:00:00Z');
