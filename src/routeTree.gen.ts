@@ -18,6 +18,7 @@ import { Route as Phase3DefenseRouteImport } from './routes/phase3-defense'
 import { Route as Phase3GradingRouteImport } from './routes/phase3-grading'
 import { Route as Phase3RubricRouteImport } from './routes/phase3-rubric'
 import { Route as PkiRouteImport } from './routes/pki'
+import { Route as AdminEvidenceArchiveRouteImport } from './routes/admin.evidence-archive'
 import { Route as CyberfoundationsIndexRouteImport } from './routes/cyberfoundations.index'
 import { Route as PkiIndexRouteImport } from './routes/pki.index'
 import { Route as PkiCapstoneRouteImport } from './routes/pki.capstone'
@@ -82,6 +83,11 @@ const Phase3RubricRoute = Phase3RubricRouteImport.update({
 const PkiRoute = PkiRouteImport.update({
   id: '/pki',
   path: '/pki',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminEvidenceArchiveRoute = AdminEvidenceArchiveRouteImport.update({
+  id: '/admin/evidence-archive',
+  path: '/admin/evidence-archive',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CyberfoundationsIndexRoute = CyberfoundationsIndexRouteImport.update({
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/phase3-grading': typeof Phase3GradingRoute
   '/phase3-rubric': typeof Phase3RubricRoute
   '/pki': typeof PkiRouteWithChildren
+  '/admin/evidence-archive': typeof AdminEvidenceArchiveRoute
   '/pki/capstone': typeof PkiCapstoneRouteWithChildren
   '/pki/phase3': typeof PkiPhase3Route
   '/cyberfoundations/': typeof CyberfoundationsIndexRoute
@@ -237,6 +244,7 @@ export interface FileRoutesByTo {
   '/phase3-defense': typeof Phase3DefenseRoute
   '/phase3-grading': typeof Phase3GradingRoute
   '/phase3-rubric': typeof Phase3RubricRoute
+  '/admin/evidence-archive': typeof AdminEvidenceArchiveRoute
   '/pki/phase3': typeof PkiPhase3Route
   '/cyberfoundations': typeof CyberfoundationsIndexRoute
   '/pki': typeof PkiIndexRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/phase3-grading': typeof Phase3GradingRoute
   '/phase3-rubric': typeof Phase3RubricRoute
   '/pki': typeof PkiRouteWithChildren
+  '/admin/evidence-archive': typeof AdminEvidenceArchiveRoute
   '/pki/capstone': typeof PkiCapstoneRouteWithChildren
   '/pki/phase3': typeof PkiPhase3Route
   '/cyberfoundations/': typeof CyberfoundationsIndexRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/phase3-grading'
     | '/phase3-rubric'
     | '/pki'
+    | '/admin/evidence-archive'
     | '/pki/capstone'
     | '/pki/phase3'
     | '/cyberfoundations/'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/phase3-defense'
     | '/phase3-grading'
     | '/phase3-rubric'
+    | '/admin/evidence-archive'
     | '/pki/phase3'
     | '/cyberfoundations'
     | '/pki'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/phase3-grading'
     | '/phase3-rubric'
     | '/pki'
+    | '/admin/evidence-archive'
     | '/pki/capstone'
     | '/pki/phase3'
     | '/cyberfoundations/'
@@ -393,6 +405,7 @@ export interface RootRouteChildren {
   Phase3GradingRoute: typeof Phase3GradingRoute
   Phase3RubricRoute: typeof Phase3RubricRoute
   PkiRoute: typeof PkiRouteWithChildren
+  AdminEvidenceArchiveRoute: typeof AdminEvidenceArchiveRoute
   CyberfoundationsIndexRoute: typeof CyberfoundationsIndexRoute
   CyberfoundationsWeek06FromTheGridToCloudHeightsRoute: typeof CyberfoundationsWeek06FromTheGridToCloudHeightsRoute
   CyberfoundationsWeek07CloudHeightsGuardPostRoute: typeof CyberfoundationsWeek07CloudHeightsGuardPostRoute
@@ -471,6 +484,13 @@ declare module '@tanstack/react-router' {
       path: '/pki'
       fullPath: '/pki'
       preLoaderRoute: typeof PkiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/evidence-archive': {
+      id: '/admin/evidence-archive'
+      path: '/admin/evidence-archive'
+      fullPath: '/admin/evidence-archive'
+      preLoaderRoute: typeof AdminEvidenceArchiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cyberfoundations/': {
@@ -658,6 +678,7 @@ const rootRouteChildren: RootRouteChildren = {
   Phase3GradingRoute: Phase3GradingRoute,
   Phase3RubricRoute: Phase3RubricRoute,
   PkiRoute: PkiRouteWithChildren,
+  AdminEvidenceArchiveRoute: AdminEvidenceArchiveRoute,
   CyberfoundationsIndexRoute: CyberfoundationsIndexRoute,
   CyberfoundationsWeek06FromTheGridToCloudHeightsRoute:
     CyberfoundationsWeek06FromTheGridToCloudHeightsRoute,

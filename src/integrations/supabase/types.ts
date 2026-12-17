@@ -7,13 +7,115 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.17"
-  }
   public: {
     Tables: {
+      archive_cohort_links: {
+        Row: {
+          basis: string
+          cohort_code: string
+          id: string
+          note: string
+          owner_user_id: string
+          record_id: string
+          source_value: string | null
+          verified_at: string
+          verified_by: string
+          workflow: string
+        }
+        Insert: {
+          basis: string
+          cohort_code: string
+          id?: string
+          note?: string
+          owner_user_id: string
+          record_id: string
+          source_value?: string | null
+          verified_at?: string
+          verified_by: string
+          workflow: string
+        }
+        Update: {
+          basis?: string
+          cohort_code?: string
+          id?: string
+          note?: string
+          owner_user_id?: string
+          record_id?: string
+          source_value?: string | null
+          verified_at?: string
+          verified_by?: string
+          workflow?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "archive_cohort_links_cohort_code_fkey"
+            columns: ["cohort_code"]
+            isOneToOne: false
+            referencedRelation: "archive_cohorts"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      archive_cohorts: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          notes: string
+          title: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by: string
+          notes?: string
+          title: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          notes?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      archive_export_log: {
+        Row: {
+          actor_id: string
+          archive_sha256: string
+          cohort_code: string | null
+          created_at: string
+          file_count: number
+          id: string
+          manifest_sha256: string
+          record_refs: Json
+          scope: string
+        }
+        Insert: {
+          actor_id: string
+          archive_sha256: string
+          cohort_code?: string | null
+          created_at?: string
+          file_count: number
+          id?: string
+          manifest_sha256: string
+          record_refs?: Json
+          scope: string
+        }
+        Update: {
+          actor_id?: string
+          archive_sha256?: string
+          cohort_code?: string | null
+          created_at?: string
+          file_count?: number
+          id?: string
+          manifest_sha256?: string
+          record_refs?: Json
+          scope?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           assigned_by: string | null
@@ -1177,3 +1279,4 @@ export const Constants = {
     },
   },
 } as const
+
