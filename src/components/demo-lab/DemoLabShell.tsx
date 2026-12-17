@@ -1,5 +1,8 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { LogOut } from "lucide-react";
 import type { ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useStaffAccess } from "@/hooks/useIsStaff";
 
@@ -19,6 +22,15 @@ const nav = [
 
 export function DemoLabShell({ children, themeClass, bare }: DemoLabShellProps) {
   const { status: staff, isAdmin } = useStaffAccess();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    await navigate({ to: "/auth", replace: true });
+  }
   return (
     <div className={cn("atmosphere min-h-screen bg-background", themeClass)}>
       {!bare && (
@@ -70,6 +82,14 @@ export function DemoLabShell({ children, themeClass, bare }: DemoLabShellProps) 
                 >
                   Instructor Console
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs tracking-[0.16em] text-muted-foreground uppercase transition-colors hover:border-primary/60 hover:text-foreground"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  Sign out
+                </button>
               </div>
             ) : null}
           </div>
