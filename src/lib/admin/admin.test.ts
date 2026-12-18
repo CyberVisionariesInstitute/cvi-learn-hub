@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { adminError, deleteAccount, setStatus, type AdminDeps } from "./accounts.server";
+import { adminError, deleteAccount, setMembership, setStatus, type AdminDeps } from "./accounts.server";
 import { decideAccess } from "./account-guard.server";
 import {
   UNKNOWN_COHORT,
@@ -81,6 +81,22 @@ const input = {
   typed: "DELETE pat@example.com",
   attestation: attestationSchema.parse(att()) as Attestation,
 };
+
+describe("student cohort assignments", () => {
+  it("records only the selected student and cohort using the verified actor", async () => {
+    const f = fake();
+    await setMembership(f.deps, ACTOR, { userId: TARGET, cohortCode: "CF-2027", status: "active", note: "Checked the class roster" });
+    expect(f.calls).toEqual([["admin_set_cohort_membership", {
+      _actor: ACTOR, _user: TARGET, _cohort: "CF-2027", _status: "active", _note: "Checked the class roster",
+    }]]);
+    expect(f.auth).toEqual([]);
+  });
+
+  it("does not confirm an assignment when persistence fails", async () => {
+    const f = fake({ fail: { admin_set_cohort_membership: "write failed" } });
+    await expect(setMembership(f.deps, ACTOR, { userId: TARGET, cohortCode: "CF-2027", status: "active", note: "Checked roster" })).rejects.toThrow("Cohort membership not saved.");
+  });
+});
 
 describe("directory helpers", () => {
   it("never states a cohort that was not verified", () => {

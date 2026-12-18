@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Badge, Btn, Panel, inputClass } from "@/components/capstone/ui";
 import { AccountDetailView } from "@/components/admin/AccountDetailView";
-import { listAccounts } from "@/lib/admin/admin.functions";
+import { CohortManagement } from "@/components/admin/CohortManagement";
+import { listAccounts, setCohortMembership } from "@/lib/admin/admin.functions";
+import { createArchiveCohort } from "@/lib/archive/archive.functions";
 import {
   UNKNOWN_COHORT,
   cohortSummary,
@@ -62,9 +64,21 @@ export const Route = createFileRoute("/admin/users")({
 });
 
 function UserManagement() {
+  const qc = useQueryClient();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const fetchList = useServerFn(listAccounts);
+  const create = useServerFn(createArchiveCohort);
+  const assign = useServerFn(setCohortMembership);
+  const refreshCohorts = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["admin-accounts"] }),
+      qc.invalidateQueries({ queryKey: ["admin-account"] }),
+      qc.invalidateQueries({ queryKey: ["evidence-archive"] }),
+    ]);
+  };
+  const createMutation = useMutation({ mutationFn: create, onSuccess: refreshCohorts });
+  const assignMutation = useMutation({ mutationFn: assign, onSuccess: refreshCohorts });
   const list = useQuery({
     queryKey: ["admin-accounts"],
     queryFn: () => fetchList({}),
@@ -115,6 +129,16 @@ function UserManagement() {
           {list.error instanceof Error ? list.error.message : "The directory could not be loaded."}
         </p>
       ) : null}
+
+      <CohortManagement
+        cohorts={list.data?.cohorts ?? []}
+        accounts={accounts}
+        ready={list.isSuccess && !list.isFetching}
+        actions={{
+          create: async (input) => { await createMutation.mutateAsync({ data: input }); },
+          assign: async (input) => { await assignMutation.mutateAsync({ data: input }); },
+        }}
+      />
 
       <Panel
         title="Accounts"
