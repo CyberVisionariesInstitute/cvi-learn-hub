@@ -200,7 +200,7 @@ function UserManagement() {
               <option value={UNKNOWN_COHORT}>Unknown (not verified)</option>
               {(list.data?.cohorts ?? []).map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.code} — {c.title}
+                  {c.title}
                 </option>
               ))}
             </select>

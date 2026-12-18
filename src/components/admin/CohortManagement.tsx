@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Btn, Panel, inputClass } from "@/components/capstone/ui";
-import { COHORT_CODE_RE } from "@/lib/archive/types";
 import { isProtected, MEMBERSHIP_LABEL, MEMBERSHIP_STATUSES, type DirectoryAccount, type MembershipStatus } from "@/lib/admin/types";
 
 export interface CohortActions {
@@ -15,7 +14,6 @@ export function CohortManagement({ cohorts, accounts, actions, ready }: {
   actions: CohortActions;
   ready: boolean;
 }) {
-  const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [student, setStudent] = useState("");
@@ -44,26 +42,23 @@ export function CohortManagement({ cohorts, accounts, actions, ready }: {
       <div className="grid gap-6 lg:grid-cols-2">
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault();
-          if (!ready || busy || !COHORT_CODE_RE.test(code.trim()) || !title.trim()) return;
+          if (!ready || busy || !title.trim()) return;
           void run(async () => {
-            const savedCode = code.trim();
-            await actions.create({ code: savedCode, title: title.trim(), notes });
-            setCohort(savedCode); setCode(""); setTitle(""); setNotes("");
-            return `Cohort ${savedCode} created. Choose a student below to assign them.`;
+            const savedCode = crypto.randomUUID();
+            const savedTitle = title.trim();
+            await actions.create({ code: savedCode, title: savedTitle, notes });
+            setCohort(savedCode); setTitle(""); setNotes("");
+            return `Cohort ${savedTitle} created. Choose a student below to assign them.`;
           });
         }}>
           <h3 className="font-display text-base text-foreground">Add a cohort</h3>
-          <label className="block text-sm">Cohort code
-            <input className={`${inputClass} mt-1`} value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} required disabled={busy} aria-describedby="cohort-code-help" />
-          </label>
-          <p id="cohort-code-help" className="text-xs text-muted-foreground">2–40 characters: letters, numbers, dots, underscores or hyphens. Start with a letter or number. Use a unique code.</p>
           <label className="block text-sm">Cohort name
             <input className={`${inputClass} mt-1`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required disabled={busy} />
           </label>
           <label className="block text-sm">Cohort notes (optional)
             <textarea className={`${inputClass} mt-1`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={2} disabled={busy} />
           </label>
-          <Btn type="submit" variant="primary" disabled={!ready || busy || !COHORT_CODE_RE.test(code.trim()) || !title.trim()}>Create cohort</Btn>
+          <Btn type="submit" variant="primary" disabled={!ready || busy || !title.trim()}>Create cohort</Btn>
         </form>
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault();
@@ -71,7 +66,7 @@ export function CohortManagement({ cohorts, accounts, actions, ready }: {
           void run(async () => {
             await actions.assign({ userId: student, cohortCode: cohort, status, note: note.trim() });
             setNote("");
-            return `Membership saved for ${selected.name || selected.email || "the selected student"} in ${cohort}: ${MEMBERSHIP_LABEL[status]}.`;
+            return `Membership saved for ${selected.name || selected.email || "the selected student"} in ${cohorts.find((c) => c.code === cohort)?.title ?? "the selected cohort"}: ${MEMBERSHIP_LABEL[status]}.`;
           });
         }}>
           <h3 className="font-display text-base text-foreground">Assign a student</h3>
@@ -84,7 +79,7 @@ export function CohortManagement({ cohorts, accounts, actions, ready }: {
           <label className="block text-sm">Assign to cohort
             <select className={`${inputClass} mt-1`} value={cohort} onChange={(e) => setCohort(e.target.value)} required disabled={busy}>
               <option value="">Choose a cohort</option>
-              {cohorts.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.title}</option>)}
+              {cohorts.map((c) => <option key={c.code} value={c.code}>{c.title}</option>)}
             </select>
           </label>
           {ready && cohorts.length === 0 ? <p className="text-sm text-muted-foreground">No cohorts yet. Add a cohort first.</p> : null}
