@@ -204,8 +204,9 @@ describe("administrator-only authorization", () => {
   it("no migration carries example accounts or learner rows, and nothing in the app or its build runs the example data", () => {
     for (const f of readdirSync("drizzle/migrations").filter((f) => f.endsWith(".sql"))) {
       const sql = readFileSync(`drizzle/migrations/${f}`, "utf8");
-      expect(sql).not.toMatch(/auth\.users|auth\.identities|example\.com|demo-archive/);
-      for (const m of sql.matchAll(/(INSERT INTO|UPDATE|DELETE FROM)\s+public\.(\w+)/g)) expect(m[2]).toMatch(/^archive_/);
+      // Account routines may read the sign-in accounts; no migration may write them or carry example accounts.
+      expect(sql).not.toMatch(/(INSERT INTO|UPDATE|DELETE FROM|ALTER TABLE|TRUNCATE)\s+auth\.|auth\.identities|example\.com|demo-archive/);
+      for (const m of sql.matchAll(/(INSERT INTO|UPDATE|DELETE FROM)\s+public\.(\w+)/g)) expect(m[2]).toMatch(/^(archive_|admin_)/);
     }
     for (const f of ["package.json", "vite.config.ts", "drizzle.config.ts"]) expect(readFileSync(f, "utf8")).not.toMatch(/seed/i);
     const seed = readFileSync("db/seed.sql", "utf8");

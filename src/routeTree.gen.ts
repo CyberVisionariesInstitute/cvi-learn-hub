@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as InstructorRouteImport } from './routes/instructor'
 import { Route as Phase3CohortRouteImport } from './routes/phase3-cohort'
@@ -18,7 +19,9 @@ import { Route as Phase3DefenseRouteImport } from './routes/phase3-defense'
 import { Route as Phase3GradingRouteImport } from './routes/phase3-grading'
 import { Route as Phase3RubricRouteImport } from './routes/phase3-rubric'
 import { Route as PkiRouteImport } from './routes/pki'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminEvidenceArchiveRouteImport } from './routes/admin.evidence-archive'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as CyberfoundationsIndexRouteImport } from './routes/cyberfoundations.index'
 import { Route as PkiIndexRouteImport } from './routes/pki.index'
 import { Route as PkiCapstoneRouteImport } from './routes/pki.capstone'
@@ -43,6 +46,11 @@ import { Route as PkiCapstoneGuideRouteImport } from './routes/pki.capstone.guid
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -85,10 +93,20 @@ const PkiRoute = PkiRouteImport.update({
   path: '/pki',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminEvidenceArchiveRoute = AdminEvidenceArchiveRouteImport.update({
-  id: '/admin/evidence-archive',
-  path: '/admin/evidence-archive',
-  getParentRoute: () => rootRouteImport,
+  id: '/evidence-archive',
+  path: '/evidence-archive',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
 } as any)
 const CyberfoundationsIndexRoute = CyberfoundationsIndexRouteImport.update({
   id: '/cyberfoundations/',
@@ -205,6 +223,7 @@ const PkiCapstoneGuideRoute = PkiCapstoneGuideRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/instructor': typeof InstructorRoute
   '/phase3-cohort': typeof Phase3CohortRoute
@@ -214,8 +233,10 @@ export interface FileRoutesByFullPath {
   '/phase3-rubric': typeof Phase3RubricRoute
   '/pki': typeof PkiRouteWithChildren
   '/admin/evidence-archive': typeof AdminEvidenceArchiveRoute
+  '/admin/users': typeof AdminUsersRoute
   '/pki/capstone': typeof PkiCapstoneRouteWithChildren
   '/pki/phase3': typeof PkiPhase3Route
+  '/admin/': typeof AdminIndexRoute
   '/cyberfoundations/': typeof CyberfoundationsIndexRoute
   '/pki/': typeof PkiIndexRoute
   '/cyberfoundations/week-06/from-the-grid-to-cloud-heights': typeof CyberfoundationsWeek06FromTheGridToCloudHeightsRoute
@@ -245,7 +266,9 @@ export interface FileRoutesByTo {
   '/phase3-grading': typeof Phase3GradingRoute
   '/phase3-rubric': typeof Phase3RubricRoute
   '/admin/evidence-archive': typeof AdminEvidenceArchiveRoute
+  '/admin/users': typeof AdminUsersRoute
   '/pki/phase3': typeof PkiPhase3Route
+  '/admin': typeof AdminIndexRoute
   '/cyberfoundations': typeof CyberfoundationsIndexRoute
   '/pki': typeof PkiIndexRoute
   '/cyberfoundations/week-06/from-the-grid-to-cloud-heights': typeof CyberfoundationsWeek06FromTheGridToCloudHeightsRoute
@@ -268,6 +291,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/instructor': typeof InstructorRoute
   '/phase3-cohort': typeof Phase3CohortRoute
@@ -277,8 +301,10 @@ export interface FileRoutesById {
   '/phase3-rubric': typeof Phase3RubricRoute
   '/pki': typeof PkiRouteWithChildren
   '/admin/evidence-archive': typeof AdminEvidenceArchiveRoute
+  '/admin/users': typeof AdminUsersRoute
   '/pki/capstone': typeof PkiCapstoneRouteWithChildren
   '/pki/phase3': typeof PkiPhase3Route
+  '/admin/': typeof AdminIndexRoute
   '/cyberfoundations/': typeof CyberfoundationsIndexRoute
   '/pki/': typeof PkiIndexRoute
   '/cyberfoundations/week-06/from-the-grid-to-cloud-heights': typeof CyberfoundationsWeek06FromTheGridToCloudHeightsRoute
@@ -302,6 +328,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/auth'
     | '/instructor'
     | '/phase3-cohort'
@@ -311,8 +338,10 @@ export interface FileRouteTypes {
     | '/phase3-rubric'
     | '/pki'
     | '/admin/evidence-archive'
+    | '/admin/users'
     | '/pki/capstone'
     | '/pki/phase3'
+    | '/admin/'
     | '/cyberfoundations/'
     | '/pki/'
     | '/cyberfoundations/week-06/from-the-grid-to-cloud-heights'
@@ -342,7 +371,9 @@ export interface FileRouteTypes {
     | '/phase3-grading'
     | '/phase3-rubric'
     | '/admin/evidence-archive'
+    | '/admin/users'
     | '/pki/phase3'
+    | '/admin'
     | '/cyberfoundations'
     | '/pki'
     | '/cyberfoundations/week-06/from-the-grid-to-cloud-heights'
@@ -364,6 +395,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/auth'
     | '/instructor'
     | '/phase3-cohort'
@@ -373,8 +405,10 @@ export interface FileRouteTypes {
     | '/phase3-rubric'
     | '/pki'
     | '/admin/evidence-archive'
+    | '/admin/users'
     | '/pki/capstone'
     | '/pki/phase3'
+    | '/admin/'
     | '/cyberfoundations/'
     | '/pki/'
     | '/cyberfoundations/week-06/from-the-grid-to-cloud-heights'
@@ -397,6 +431,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
   InstructorRoute: typeof InstructorRoute
   Phase3CohortRoute: typeof Phase3CohortRoute
@@ -405,7 +440,6 @@ export interface RootRouteChildren {
   Phase3GradingRoute: typeof Phase3GradingRoute
   Phase3RubricRoute: typeof Phase3RubricRoute
   PkiRoute: typeof PkiRouteWithChildren
-  AdminEvidenceArchiveRoute: typeof AdminEvidenceArchiveRoute
   CyberfoundationsIndexRoute: typeof CyberfoundationsIndexRoute
   CyberfoundationsWeek06FromTheGridToCloudHeightsRoute: typeof CyberfoundationsWeek06FromTheGridToCloudHeightsRoute
   CyberfoundationsWeek07CloudHeightsGuardPostRoute: typeof CyberfoundationsWeek07CloudHeightsGuardPostRoute
@@ -428,6 +462,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -486,12 +527,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PkiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/evidence-archive': {
       id: '/admin/evidence-archive'
-      path: '/admin/evidence-archive'
+      path: '/evidence-archive'
       fullPath: '/admin/evidence-archive'
       preLoaderRoute: typeof AdminEvidenceArchiveRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/cyberfoundations/': {
       id: '/cyberfoundations/'
@@ -636,6 +691,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminEvidenceArchiveRoute: typeof AdminEvidenceArchiveRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminEvidenceArchiveRoute: AdminEvidenceArchiveRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 interface PkiCapstoneRouteChildren {
   PkiCapstoneStageRoute: typeof PkiCapstoneStageRoute
   PkiCapstoneEvidenceRoute: typeof PkiCapstoneEvidenceRoute
@@ -670,6 +739,7 @@ const PkiRouteWithChildren = PkiRoute._addFileChildren(PkiRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
   InstructorRoute: InstructorRoute,
   Phase3CohortRoute: Phase3CohortRoute,
@@ -678,7 +748,6 @@ const rootRouteChildren: RootRouteChildren = {
   Phase3GradingRoute: Phase3GradingRoute,
   Phase3RubricRoute: Phase3RubricRoute,
   PkiRoute: PkiRouteWithChildren,
-  AdminEvidenceArchiveRoute: AdminEvidenceArchiveRoute,
   CyberfoundationsIndexRoute: CyberfoundationsIndexRoute,
   CyberfoundationsWeek06FromTheGridToCloudHeightsRoute:
     CyberfoundationsWeek06FromTheGridToCloudHeightsRoute,

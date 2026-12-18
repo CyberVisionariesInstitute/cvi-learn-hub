@@ -68,12 +68,12 @@ export function DemoLabShell({ children, themeClass, bare }: DemoLabShellProps) 
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 {isAdmin ? (
                   <Link
-                    to="/admin/evidence-archive"
+                    to="/admin"
                     activeProps={{ className: "border-primary/70 text-foreground" }}
                     inactiveProps={{ className: "border-border text-muted-foreground" }}
                     className="rounded-md border px-3 py-2 text-xs tracking-[0.16em] uppercase transition-colors hover:border-primary/60 hover:text-foreground"
                   >
-                    Evidence Archive
+                    Administration
                   </Link>
                 ) : null}
                 <Link

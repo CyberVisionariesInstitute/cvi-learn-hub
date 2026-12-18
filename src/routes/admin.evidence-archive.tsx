@@ -2,7 +2,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { DemoLabShell } from "@/components/demo-lab/DemoLabShell";
 import { Badge, Btn, DataTable, Panel, inputClass } from "@/components/capstone/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSession } from "@/hooks/useSession";
@@ -146,7 +145,7 @@ function EvidenceArchive() {
   const canVerify = !!mapCohort && mapNote.trim().length >= 5 && mapConfirm === VERIFY_CONFIRM && selectedUnlinked.length > 0 && !busy;
 
   return (
-    <DemoLabShell>
+    <>
       <div className="mx-auto max-w-7xl space-y-6 px-5 py-10 sm:px-8">
         <header>
           <p className="text-xs tracking-[0.3em] text-primary uppercase">Administrator only · Restricted</p>
@@ -484,6 +483,6 @@ function EvidenceArchive() {
           </DialogContent>
         </Dialog>
       </div>
-    </DemoLabShell>
+    </>
   );
 }
