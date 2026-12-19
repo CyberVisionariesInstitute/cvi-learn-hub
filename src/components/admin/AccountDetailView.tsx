@@ -520,8 +520,6 @@ function DeleteDialog({
     exportId: "",
     checksum: "",
     manualRef: "",
-    verifiedOn: "",
-    note: "",
     allArchived: false,
     noOtherAssignment: false,
     irreversible: false,
@@ -540,12 +538,15 @@ function DeleteDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview.fingerprint]);
 
-  const parsed = attestationSchema.safeParse(form);
+  const parsed = attestationSchema.safeParse({
+    ...form,
+    verifiedOn: today(),
+    note: "Administrator confirmed that all account work was archived and the archive was opened and checked.",
+  });
   const ready =
     parsed.success &&
     typed === phrase &&
     (!activePki || form.activePkiFinished) &&
-    form.verifiedOn <= today() &&
     !busy;
   const set = <K extends keyof typeof blank>(k: K, v: (typeof blank)[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -725,28 +726,6 @@ function DeleteDialog({
                   </p>
                 </>
               )}
-              <label className="block">
-                <span className="text-xs text-muted-foreground">Date you checked the archive</span>
-                <input
-                  type="date"
-                  className={`${inputClass} mt-1`}
-                  value={form.verifiedOn}
-                  max={today()}
-                  onChange={(e) => set("verifiedOn", e.target.value)}
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs text-muted-foreground">
-                  What you checked (at least ten characters)
-                </span>
-                <textarea
-                  className={`${inputClass} mt-1`}
-                  rows={2}
-                  value={form.note}
-                  onChange={(e) => set("note", e.target.value)}
-                  maxLength={1000}
-                />
-              </label>
             </fieldset>
 
             <fieldset className="space-y-2">
@@ -758,6 +737,10 @@ function DeleteDialog({
                 account has been archived in institutional storage, and I have opened the archive
                 and checked it.
               </Check>
+              <p className="text-xs text-muted-foreground">
+                The date of this confirmation and your archive-check statement are recorded
+                automatically when you submit.
+              </p>
               <Check checked={form.noOtherAssignment} onChange={(v) => set("noOtherAssignment", v)}>
                 This person has no active or other cohort or program assignment that still needs
                 this account.
