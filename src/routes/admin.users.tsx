@@ -231,7 +231,7 @@ function UserManagement() {
                 <Tags a={a} />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Cohort: {cohortSummary(a.memberships)}
+                Cohort: {cohortSummary(a.memberships, list.data?.cohorts)}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{recordLine(a)}</p>
             </li>
@@ -277,7 +277,7 @@ function UserManagement() {
                     </div>
                   </td>
                   <td className="py-2 pr-3 text-xs text-muted-foreground">
-                    {cohortSummary(a.memberships)}
+                    {cohortSummary(a.memberships, list.data?.cohorts)}
                   </td>
                   <td className="py-2 pr-3 text-xs text-muted-foreground">
                     {a.w11Attempts} attempt(s)

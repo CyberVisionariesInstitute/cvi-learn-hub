@@ -169,10 +169,16 @@ export function roleSummary(roles: string[]): string {
   return out.length ? out.join(" + ") : "Student";
 }
 /** Cohort is stated only from verified membership entries — never from a name, an email or an archive link. */
-export function cohortSummary(memberships: MembershipRef[]): string {
+export function cohortSummary(
+  memberships: MembershipRef[],
+  cohorts: { code: string; title: string }[] = [],
+): string {
   const real = memberships.filter((m) => m.status !== "recorded_in_error");
   if (real.length === 0) return "Unknown";
-  return real.map((m) => `${m.cohort} (${MEMBERSHIP_LABEL[m.status].toLowerCase()})`).join(", ");
+  return real.map((m) => {
+    const title = cohorts.find((c) => c.code === m.cohort)?.title.trim() || "Cohort name unavailable";
+    return `${title} (${MEMBERSHIP_LABEL[m.status].toLowerCase()})`;
+  }).join(", ");
 }
 
 export const UNKNOWN_COHORT = "__unknown__";

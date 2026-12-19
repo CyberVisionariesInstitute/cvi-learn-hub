@@ -183,7 +183,7 @@ export function AccountDetailView({
             {d.memberships.map((m) => (
               <li key={m.cohort} className="rounded-md border border-border p-3">
                 <p className="text-foreground">
-                  {m.cohort} — {m.title}{" "}
+                  {m.title.trim() || "Cohort name unavailable"}{" "}
                   <Badge
                     tone={
                       m.status === "active"
@@ -228,7 +228,7 @@ export function AccountDetailView({
               <option value="">Choose a cohort</option>
               {(cohorts ?? []).map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.code} — {c.title}
+                  {c.title}
                 </option>
               ))}
             </select>
@@ -309,7 +309,7 @@ export function AccountDetailView({
             {d.exports.map((x) => (
               <li key={x.id} className="rounded-md border border-border p-2">
                 <span className="text-foreground">{when(x.at)}</span> · {x.scope}
-                {x.cohort ? ` · ${x.cohort}` : ""} · {x.files} file(s)
+                {x.cohort ? ` · ${cohorts?.find((c) => c.code === x.cohort)?.title.trim() || "Cohort name unavailable"}` : ""} · {x.files} file(s)
                 <br />
                 Export ID <span className="font-mono break-all">{x.id}</span>
                 <br />
@@ -627,7 +627,7 @@ function DeleteDialog({
                 Roles: {roleSummary(a.roles)} · Cohort membership:{" "}
                 {preview.memberships
                   .filter((m) => m.status !== "recorded_in_error")
-                  .map((m) => `${m.cohort} (${MEMBERSHIP_LABEL[m.status].toLowerCase()})`)
+                  .map((m) => `${m.title.trim() || "Cohort name unavailable"} (${MEMBERSHIP_LABEL[m.status].toLowerCase()})`)
                   .join(", ") || "unknown"}
               </p>
               <p className="text-muted-foreground">

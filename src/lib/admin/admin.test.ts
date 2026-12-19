@@ -106,8 +106,15 @@ describe("directory helpers", () => {
       cohortSummary([
         { cohort: "C1", status: "transferred" },
         { cohort: "C2", status: "active" },
+      ], [
+        { code: "C1", title: "CyberFoundations Autumn" },
+        { code: "C2", title: "CyberFoundations Winter" },
       ]),
-    ).toBe("C1 (transferred out), C2 (active in this cohort)");
+    ).toBe("CyberFoundations Autumn (transferred out), CyberFoundations Winter (active in this cohort)");
+  });
+  it("does not substitute an internal identifier when the cohort name is unavailable", () => {
+    expect(cohortSummary([{ cohort: "cohort-123456", status: "active" }]))
+      .toBe("Cohort name unavailable (active in this cohort)");
   });
   it("treats administrators and instructors as protected", () => {
     expect(isProtected({ roles: ["student", "instructor"] })).toBe(true);
