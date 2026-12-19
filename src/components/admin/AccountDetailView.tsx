@@ -66,7 +66,6 @@ export function AccountDetailView({
   const [reason, setReason] = useState("");
   const [cohort, setCohort] = useState("");
   const [memberStatus, setMemberStatus] = useState<MembershipStatus>("completed");
-  const [memberNote, setMemberNote] = useState("");
   const [deleting, setDeleting] = useState<AccountDetail | null>(null);
 
   async function refresh() {
@@ -209,9 +208,14 @@ export function AccountDetailView({
             e.preventDefault();
             void run(async () => {
               await doMembership({
-                data: { userId, cohortCode: cohort, status: memberStatus, note: memberNote },
+                data: {
+                  userId,
+                  cohortCode: cohort,
+                  status: memberStatus,
+                  note: d.memberships.find((m) => m.cohort === cohort)?.note.trim() ||
+                    "Administrator explicitly recorded this membership in User Management.",
+                },
               });
-              setMemberNote("");
               return "Cohort membership recorded.";
             });
           }}
@@ -258,23 +262,11 @@ export function AccountDetailView({
               ))}
             </select>
           </label>
-          <label className="block text-sm sm:col-span-2">
-            <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">
-              How this was verified
-            </span>
-            <input
-              className={`${inputClass} mt-1`}
-              value={memberNote}
-              onChange={(e) => setMemberNote(e.target.value)}
-              maxLength={1000}
-              placeholder="For example: checked against the July roster on 2026-08-01"
-            />
-          </label>
           <div className="sm:col-span-2">
             <Btn
               type="submit"
               variant="primary"
-              disabled={busy || !cohort || memberNote.trim().length < 5}
+              disabled={busy || !cohort}
             >
               Record verified membership
             </Btn>
